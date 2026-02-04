@@ -1,0 +1,196 @@
+@rendermode InteractiveServer
+@page "/update"
+@using System.Net.Http.Json
+@using BtnxApp.Models
+@inject HttpClient Http
+
+<PageTitle>Update User</PageTitle>
+
+<h1>Update User Profile</h1>
+<h2>Enter user ID to load and update</h2>
+
+@if (!userLoaded)
+{
+    <div class="mb-3">
+        <label class="form-label">User ID</label>
+        <InputNumber @bind-Value="userIdToLoad" class="form-control" />
+        <button type="button" class="btn btn-primary me-2" @onclick="LoadUser" disabled="@isLoading">
+            @(isLoading ? "Loading..." : "Load User")
+        </button>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <div class="alert mt-3 @(isError ? "alert-danger" : "alert-success")">
+        @message
+    </div>
+}
+
+@if (userLoaded && profile != null)
+{
+    <EditForm Model="@profile" OnValidSubmit="HandleValidSubmit" FormName="UpdateUserForm">
+        <DataAnnotationsValidator />
+
+        <div class="mb-3">
+            <label class="form-label">ID <span class="text-danger">*</span></label>
+            <InputNumber @bind-Value="profile.Id" class="form-control" readonly />
+            <small class="text-muted">ID cannot be changed</small>
+        </div>
+        
+        <div class="mb-3">
+            <label class="form-label">First name <span class="text-danger">*</span></label>
+            <InputText @bind-Value="profile.FirstName" class="form-control" />
+            <ValidationMessage For="@(() => profile.FirstName)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Last name <span class="text-danger">*</span></label>
+            <InputText @bind-Value="profile.LastName" class="form-control" />
+            <ValidationMessage For="@(() => profile.LastName)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Email <span class="text-danger">*</span></label>
+            <InputText @bind-Value="profile.Email" type="email" class="form-control" />
+            <ValidationMessage For="@(() => profile.Email)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Phone <span class="text-danger">*</span></label>
+            <InputText @bind-Value="profile.PhoneNumber" class="form-control" />
+            <ValidationMessage For="@(() => profile.PhoneNumber)" />
+        </div>
+
+        <button type="submit" class="btn btn-primary me-2" disabled="@isSaving">
+            @(isSaving ? "Updating..." : "Update User")
+        </button>
+        <button type="button" class="btn btn-secondary me-2" @onclick="ResetForm" disabled="@isSaving">
+            Reset
+        </button>
+        <button type="button" class="btn btn-outline-secondary" @onclick="LoadAnotherUser" disabled="@isSaving">
+            Load Different User
+        </button>
+    </EditForm>
+}
+
+@if (saved && profile != null)
+{
+    <div class="mt-4">
+        <h3>Updated profile</h3>
+        <dl class="row">
+            <dt class="col-sm-3">ID</dt><dd class="col-sm-9">@profile.Id</dd>
+            <dt class="col-sm-3">Name</dt>
+            <dd class="col-sm-9">@profile.FirstName @profile.LastName</dd>
+            <dt class="col-sm-3">Email</dt><dd class="col-sm-9">@profile.Email</dd>
+            <dt class="col-sm-3">Phone</dt><dd class="col-sm-9">@profile.PhoneNumber</dd>
+        </dl>
+    </div>
+}
+
+@code {
+    private User? profile = null;
+    private int userIdToLoad = 0;
+    private bool userLoaded = false;
+    private bool saved = false;
+    private bool isSaving = false;
+    private bool isLoading = false;
+    private bool isError = false;
+    private string message = "";
+
+    private async Task LoadUser()
+    {
+        if (userIdToLoad <= 0)
+        {
+            isError = true;
+            message = "Please enter a valid user ID";
+            return;
+        }
+
+        isLoading = true;
+        message = "";
+        isError = false;
+        userLoaded = false;
+
+        try
+        {
+            var resp = await Http.GetAsync($"/api/user/{userIdToLoad}");
+            
+            if (resp.IsSuccessStatusCode)
+            {
+                profile = await resp.Content.ReadFromJsonAsync<User>();
+                userLoaded = true;
+                saved = false;
+                message = "User loaded successfully!";
+            }
+            else
+            {
+                isError = true;
+                message = "User not found. Please check the ID and try again.";
+            }
+        }
+        catch (Exception ex)
+        {
+            isError = true;
+            message = $"Error loading user: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        if (profile == null) return;
+
+        isSaving = true;
+        saved = false;
+        message = "";
+        isError = false;
+
+        try
+        {
+            // PUT request to update the user
+            var resp = await Http.PutAsJsonAsync($"/api/user/{profile.Id}", profile);
+            
+            if (resp.IsSuccessStatusCode)
+            {
+                message = "User updated successfully!";
+                saved = true;
+                return;
+            }
+
+            var errorText = await resp.Content.ReadAsStringAsync();
+            isError = true;
+            message = $"Update failed: {errorText}";
+        }
+        catch (Exception ex)
+        {
+            isError = true;
+            message = $"Request error: {ex.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task ResetForm()
+    {
+        if (profile != null)
+        {
+            await LoadUser();
+        }
+    }
+
+    private void LoadAnotherUser()
+    {
+        userLoaded = false;
+        profile = null;
+        userIdToLoad = 0;
+        saved = false;
+        message = "";
+        isError = false;
+    }
+}

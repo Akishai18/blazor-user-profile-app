@@ -1,0 +1,122 @@
+﻿@rendermode InteractiveServer
+@page "/"
+@using System.Net.Http.Json
+@using BtnxApp.Models
+@inject HttpClient Http
+
+<PageTitle>Home</PageTitle>
+
+<h1>User Profile</h1>
+<h2>Please enter your information</h2>
+
+<EditForm Model="@profile" OnValidSubmit="HandleValidSubmit" FormName="CreateUserForm">
+    <DataAnnotationsValidator />
+
+    <div class="mb-3">
+        <label class="form-label">ID <span class="text-danger">*</span></label>
+        <InputNumber @bind-Value="profile.Id" class="form-control" />
+        <ValidationMessage For="@(() => profile.Id)" />
+    </div>
+    
+    <div class="mb-3">
+        <label class="form-label">First name <span class="text-danger">*</span></label>
+        <InputText @bind-Value="profile.FirstName" class="form-control" />
+        <ValidationMessage For="@(() => profile.FirstName)" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Last name <span class="text-danger">*</span></label>
+        <InputText @bind-Value="profile.LastName" class="form-control" />
+        <ValidationMessage For="@(() => profile.LastName)" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Email <span class="text-danger">*</span></label>
+        <InputText @bind-Value="profile.Email" type="email" class="form-control" />
+        <ValidationMessage For="@(() => profile.Email)" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Phone <span class="text-danger">*</span></label>
+        <InputText @bind-Value="profile.PhoneNumber" class="form-control" />
+        <ValidationMessage For="@(() => profile.PhoneNumber)" />
+    </div>
+
+    <button type="submit" class="btn btn-primary me-2" disabled="@isSaving">
+        @(isSaving ? "Saving..." : "Save")
+    </button>
+    <button type="button" class="btn btn-secondary" @onclick="ResetForm" disabled="@isSaving">
+        Reset
+    </button>
+</EditForm>
+
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <div class="alert mt-3 @(isError ? "alert-danger" : "alert-success")">
+        @message
+    </div>
+}
+
+@if (saved)
+{
+    <div class="mt-4">
+        <h3>Saved profile</h3>
+        <dl class="row">
+            <dt class="col-sm-3">ID</dt><dd class="col-sm-9">@profile.Id</dd>
+
+            <dt class="col-sm-3">Name</dt>
+            <dd class="col-sm-9">@profile.FirstName @profile.LastName</dd>
+
+            <dt class="col-sm-3">Email</dt><dd class="col-sm-9">@profile.Email</dd>
+            <dt class="col-sm-3">Phone</dt><dd class="col-sm-9">@profile.PhoneNumber</dd>
+        </dl>
+    </div>
+}
+
+@code {
+private User profile = new();
+private bool saved = false;
+private bool isSaving = false;
+private bool isError = false;
+private string message = "";
+
+private async Task HandleValidSubmit()
+{
+    isSaving = true;
+    saved = false;
+    message = "";
+    isError = false;
+
+    try
+    {
+        var resp = await Http.PostAsJsonAsync("/api/user", profile);
+        if (resp.IsSuccessStatusCode)
+        {
+            message = "User created successfully!";
+            saved = true;
+            return;
+        }
+
+        var errorText = await resp.Content.ReadAsStringAsync();
+        isError = true;
+        message = $"Save failed: {errorText}";
+    }
+    catch (Exception ex)
+    {
+        isError = true;
+        message = $"Request error: {ex.Message}";
+    }
+    finally
+    {
+        isSaving = false;
+    }
+}
+
+private void ResetForm()
+{
+    profile = new();
+    saved = false;
+    isError = false;
+    message = "";
+}
+}
